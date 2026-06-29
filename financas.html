@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lançar — Controle de gastos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef1f4; --panel:#ffffff; --ink:#15202b; --muted:#5d6b7a;
+    --line:#dfe5ec; --teal:#0b6e6e; --teal-dark:#085656;
+    --receita:#127c56; --receita-bg:#e7f5ee;
+    --despesa:#b23a3a; --despesa-bg:#fbecea;
+    --accent:#0b6e6e; --warn-bg:#fff6e6; --warn-line:#f0d28a; --warn-ink:#7a5a12;
+    --radius:14px; --shadow:0 1px 2px rgba(21,32,43,.06),0 8px 28px rgba(21,32,43,.08);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:"Spline Sans",system-ui,sans-serif; background:var(--bg); color:var(--ink);
+    line-height:1.5; -webkit-font-smoothing:antialiased;
+    padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px);
+  }
+  .wrap{max-width:520px;margin:0 auto}
+  header{padding:26px 2px 14px}
+  .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);font-weight:600}
+  h1{font-size:25px;margin:4px 0 2px;font-weight:700;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-top:14px}
+  label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:0 0 6px}
+  .field{margin-bottom:14px}
+  select,input,button{font-family:inherit;font-size:16px}
+  select,input[type=text],input[type=number]{
+    width:100%;padding:13px 12px;border:1px solid var(--line);border-radius:11px;background:#fbfcfd;color:var(--ink);
+    -webkit-appearance:none;appearance:none;
+  }
+  select:focus,input:focus{outline:2px solid var(--teal);outline-offset:1px;border-color:var(--teal)}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .seg button{padding:13px 10px;border:1.5px solid var(--line);background:#fbfcfd;border-radius:11px;font-weight:600;color:var(--muted);cursor:pointer;transition:.12s}
+  .seg button[aria-pressed=true].r{border-color:var(--receita);background:var(--receita-bg);color:var(--receita)}
+  .seg button[aria-pressed=true].d{border-color:var(--despesa);background:var(--despesa-bg);color:var(--despesa)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .preview{
+    margin-top:4px;border:1px dashed var(--line);border-radius:11px;background:#f7f9fb;padding:13px 14px;
+    font-family:"IBM Plex Mono",monospace;font-size:14px;color:var(--muted);word-break:break-all;line-height:1.7;
+  }
+  .preview .cell{color:var(--teal);font-weight:600}
+  .preview .add{color:var(--receita);font-weight:600;background:#dff3e7;padding:1px 5px;border-radius:5px}
+  .preview .add.neg{color:var(--despesa);background:#f7dedb}
+  .cta{width:100%;padding:15px;border:none;border-radius:12px;background:var(--teal);color:#fff;font-weight:700;font-size:16px;cursor:pointer;margin-top:6px;transition:.12s}
+  .cta:hover{background:var(--teal-dark)}
+  .cta:disabled{opacity:.5;cursor:not-allowed}
+  .cta.ghost{background:#fff;color:var(--teal);border:1.5px solid var(--line)}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+  .note{font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.55}
+  .banner{border-radius:11px;padding:12px 14px;font-size:13.5px;margin-bottom:12px;border:1px solid}
+  .banner.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-ink)}
+  .banner.err{background:var(--despesa-bg);border-color:#eebcb6;color:var(--despesa)}
+  .banner.ok{background:var(--receita-bg);border-color:#bfe4d0;color:var(--receita)}
+  .center{text-align:center}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(40px);max-width:480px;width:calc(100% - 32px);
+    background:var(--ink);color:#fff;padding:13px 16px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);
+    opacity:0;transition:.25s;z-index:50}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.err{background:var(--despesa)}
+  .resumo{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
+  .stat{border:1px solid var(--line);border-radius:11px;padding:11px;text-align:center;background:#fbfcfd}
+  .stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .stat .v{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:15px;margin-top:3px}
+  .stat .v.pos{color:var(--receita)} .stat .v.neg{color:var(--despesa)}
+  .log{margin-top:10px}
+  .log .item{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13.5px}
+  .log .item:first-child{border-top:none}
+  .log .tag{font-size:11px;font-weight:600;padding:2px 7px;border-radius:20px}
+  .log .tag.r{background:var(--receita-bg);color:var(--receita)} .log .tag.d{background:var(--despesa-bg);color:var(--despesa)}
+  .log .val{font-family:"IBM Plex Mono",monospace;font-weight:600}
+  .link{color:var(--teal);font-weight:600;cursor:pointer;text-decoration:underline;background:none;border:none;font-size:13px;padding:0}
+  .spin{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px;margin-right:6px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .hide{display:none !important}
+  .filehead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+  .filehead .name{font-weight:600;font-size:14px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Controle de gastos · OneDrive</div>
+    <h1>Lançar movimento</h1>
+    <div class="sub">Adicione uma receita ou despesa direto na planilha, sem abrir o Excel.</div>
+  </header>
+
+  <!-- CONFIG NEEDED -->
+  <section id="needsConfig" class="card hide">
+    <div class="banner warn">Falta configurar o <b>Client ID</b> do app no código (linha do <code>CONFIG.clientId</code>). Veja o guia de instalação.</div>
+  </section>
+
+  <!-- LOGIN -->
+  <section id="loginCard" class="card hide center">
+    <p class="muted small" style="margin-top:4px">Entre com a mesma conta Microsoft do OneDrive onde está a planilha.</p>
+    <button id="btnLogin" class="cta">Entrar com a Microsoft</button>
+  </section>
+
+  <!-- FILE PICKER -->
+  <section id="fileCard" class="card hide">
+    <label>Planilha</label>
+    <div class="field" style="display:flex;gap:8px">
+      <input type="text" id="searchTerm" value="Controle" aria-label="Buscar planilha">
+      <button id="btnSearch" class="cta ghost" style="width:auto;margin:0;padding:13px 16px">Buscar</button>
+    </div>
+    <div class="field">
+      <select id="fileSelect"><option>Buscando…</option></select>
+    </div>
+    <button id="btnPickFile" class="cta">Usar esta planilha</button>
+  </section>
+
+  <!-- MAIN -->
+  <section id="mainCard" class="card hide">
+    <div class="filehead">
+      <div class="name" id="fileName">—</div>
+      <button class="link" id="btnChangeFile">trocar</button>
+    </div>
+
+    <div id="topBanner"></div>
+
+    <div class="field">
+      <label>Tipo</label>
+      <div class="seg">
+        <button id="tReceita" class="r" aria-pressed="true">Receita</button>
+        <button id="tDespesa" class="d" aria-pressed="false">Despesa</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Categoria</label>
+      <select id="categoria"></select>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Mês</label>
+        <select id="mes"></select>
+      </div>
+      <div class="field">
+        <label>Valor (R$)</label>
+        <input type="text" id="valor" inputmode="decimal" placeholder="0,00">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Descrição <span class="muted" style="font-weight:400">(opcional, vai pro histórico)</span></label>
+      <input type="text" id="descricao" placeholder="Ex.: mercado, presente…">
+    </div>
+
+    <label>Como vai ficar na célula</label>
+    <div class="preview" id="preview">—</div>
+
+    <button id="btnAdd" class="cta" style="margin-top:14px">Adicionar à planilha</button>
+    <div class="note">A planilha (folha do ano) e o arquivo ficam salvos neste aparelho. <button class="link" id="btnSheet">trocar folha</button></div>
+  </section>
+
+  <!-- RESUMO -->
+  <section id="resumoCard" class="card hide">
+    <div class="filehead"><div class="name" id="resumoTitle">Resumo do mês</div><button class="link" id="btnRefresh">atualizar</button></div>
+    <div class="resumo">
+      <div class="stat"><div class="k">Receitas</div><div class="v pos" id="rRec">—</div></div>
+      <div class="stat"><div class="k">Despesas</div><div class="v neg" id="rDes">—</div></div>
+      <div class="stat"><div class="k">Sobra</div><div class="v" id="rSob">—</div></div>
+    </div>
+  </section>
+
+  <!-- SESSION LOG -->
+  <section id="histCard" class="card hide">
+    <div class="filehead"><div class="name">Lançado nesta sessão</div></div>
+    <div class="log" id="histList"></div>
+  </section>
+
+  <div style="text-align:center;margin-top:18px"><button class="link" id="btnLogout">sair</button></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2/lib/msal-browser.min.js"></script>
+<script>
+/* ============================================================
+   CONFIGURAÇÃO  — cole aqui o Client ID do seu app no Azure.
+   ============================================================ */
+const CONFIG = {
+  clientId: "COLE_AQUI_O_CLIENT_ID",
+  defaultSheet: "2026",        // folha do ano usada por padrão
+  logSheet: "Lancamentos"      // folha de histórico (criada automaticamente)
+};
+
+/* ---- mapa da SUA planilha (categoria -> linha, mês -> coluna) ---- */
+const RECEITAS = [
+  {label:"Pró labore", row:5},
+  {label:"Aluguel", row:6},
+  {label:"Bônus", row:7},
+  {label:"Outras (devolução de empréstimos)", row:9},
+];
+const DESPESAS = [
+  {label:"Cartão", row:16},
+  {label:"Condomínio, IPTU, gás e água", row:17},
+  {label:"Internet e TV", row:18},
+  {label:"iFood", row:19},
+  {label:"Energia", row:20},
+  {label:"Bento (Claudio, entre outras)", row:21},
+  {label:"Academia", row:22},
+  {label:"Cabelo", row:23},
+  {label:"Outras relevantes em boleto, TED e Pix", row:25},
+];
+const MESES = [
+  ["Fevereiro","C"],["Março","D"],["Abril","E"],["Maio","F"],["Junho","G"],
+  ["Julho","H"],["Agosto","I"],["Setembro","J"],["Outubro","K"],["Novembro","L"],["Dezembro","M"]
+];
+const SCOPES = ["User.Read","Files.ReadWrite"];
+const GRAPH = "https://graph.microsoft.com/v1.0";
+
+/* ============================ estado ============================ */
+let msalInstance, account=null, tipo="receita";
+let itemId = localStorage.getItem("fin_item_id") || null;
+let itemName = localStorage.getItem("fin_item_name") || null;
+let sheetName = localStorage.getItem("fin_sheet") || CONFIG.defaultSheet;
+let searchResults = [];
+
+const $ = id => document.getElementById(id);
+const colLetter = m => (MESES.find(x=>x[0]===m)||["","G"])[1];
+const fmt = n => Number(n).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+function parseValor(s){
+  if(s==null) return NaN;
+  s = (""+s).trim().replace(/[^\d.,\-]/g,"");
+  if(s==="") return NaN;
+  const hasComma=s.includes(","), hasDot=s.includes(".");
+  if(hasComma && hasDot){ s = s.replace(/\./g,"").replace(",","."); }     // 1.234,56 -> 1234.56
+  else if(hasComma){ s = s.replace(",","."); }                            // 250,50 -> 250.50
+  else if(hasDot){
+    const parts = s.split(".");
+    if(parts.length>2) s = parts.join("");                                // 1.234.567 -> milhar
+    else if(parts[1] && parts[1].length===3) s = parts.join("");          // 1.234 -> milhar (BR)
+    // senão: ponto é decimal (250.50, 250.5) — mantém
+  }
+  const n = parseFloat(s);
+  return isNaN(n)? NaN : n;
+}
+
+/* ============================ MSAL ============================ */
+async function initMsal(){
+  if(CONFIG.clientId === "COLE_AQUI_O_CLIENT_ID"){ $("needsConfig").classList.remove("hide"); return false; }
+  msalInstance = new msal.PublicClientApplication({
+    auth:{
+      clientId: CONFIG.clientId,
+      authority: "https://login.microsoftonline.com/consumers",
+      redirectUri: window.location.origin + window.location.pathname
+    },
+    cache:{ cacheLocation:"localStorage" }
+  });
+  if(msalInstance.initialize) await msalInstance.initialize();
+  try{
+    const resp = await msalInstance.handleRedirectPromise();
+    if(resp && resp.account) msalInstance.setActiveAccount(resp.account);
+  }catch(e){ console.error(e); }
+  account = msalInstance.getActiveAccount() || msalInstance.getAllAccounts()[0] || null;
+  return true;
+}
+async function getToken(){
+  if(!account){ await msalInstance.loginRedirect({scopes:SCOPES}); return null; }
+  try{
+    const r = await msalInstance.acquireTokenSilent({scopes:SCOPES, account});
+    return r.accessToken;
+  }catch(e){
+    await msalInstance.acquireTokenRedirect({scopes:SCOPES, account});
+    return null;
+  }
+}
+async function gfetch(path, opts={}){
+  const token = await getToken();
+  if(!token) throw new Error("auth");
+  const r = await fetch(GRAPH+path, {
+    ...opts,
+    headers:{ Authorization:"Bearer "+token, "Content-Type":"application/json", ...(opts.headers||{}) }
+  });
+  if(!r.ok){
+    let msg; try{ msg=(await r.json()).error?.message; }catch(_){ msg=r.statusText; }
+    throw new Error(msg || ("HTTP "+r.status));
+  }
+  return r.status===204 ? null : r.json();
+}
+const enc = s => encodeURIComponent(s);
+const cellRange = (sheet,addr)=> `/me/drive/items/${itemId}/workbook/worksheets('${enc(sheet)}')/range(address='${addr}')`;
+
+/* ===================== lógica de fórmula ===================== */
+function buildFormula(current, valor){
+  let cur = current;
+  if(cur===null || cur===undefined) cur="";
+  if(typeof cur === "string") cur = cur.trim();
+  const add = valor>=0 ? ("+"+valor) : ("+("+valor+")");
+  if(cur==="" ) return "="+valor;
+  if(typeof cur==="string" && cur.startsWith("=")) return cur+add;
+  return "="+cur+add;            // célula com número puro vira fórmula somável
+}
+
+/* ============================ UI ============================ */
+function show(...ids){ ["loginCard","fileCard","mainCard","resumoCard","histCard"].forEach(i=>$(i).classList.toggle("hide", !ids.includes(i))); }
+function toast(msg, err){ const t=$("toast"); t.textContent=msg; t.className="toast show"+(err?" err":""); setTimeout(()=>t.className="toast",3200); }
+
+function fillCategorias(){
+  const list = tipo==="receita"?RECEITAS:DESPESAS;
+  $("categoria").innerHTML = list.map(c=>`<option value="${c.row}">${c.label}</option>`).join("");
+}
+function fillMeses(){
+  $("mes").innerHTML = MESES.map(m=>`<option value="${m[0]}">${m[0]}</option>`).join("");
+  const now = new Date(); const idx = Math.max(0, Math.min(MESES.length-1, (now.getMonth()+1)-2));
+  $("mes").value = MESES[idx][0];
+}
+function targetAddr(){ return colLetter($("mes").value) + $("categoria").value; }
+
+let curFormulaCache = null, curAddrCache = null;
+async function refreshPreview(){
+  const v = parseValor($("valor").value);
+  const addr = targetAddr();
+  let curTxt = "(carregando…)";
+  if(curAddrCache===addr && curFormulaCache!==null){
+    curTxt = curFormulaCache;
+  }else{
+    try{
+      const r = await gfetch(cellRange(sheetName, addr));
+      let f = r.formulas?.[0]?.[0];
+      if(f===0) f="0";
+      curFormulaCache = (f===""||f==null)? "" : (""+f);
+      curAddrCache = addr;
+      curTxt = curFormulaCache;
+    }catch(e){ curTxt="(erro ao ler célula)"; }
+  }
+  const hasCur = curTxt!=="" && curTxt!=null;
+  const baseF = hasCur ? (curTxt.startsWith("=")?curTxt:("="+curTxt)) : "";
+  let html = `<div><span class="cell">${addr}</span> · atual: ${hasCur? ("<span>"+baseF+"</span>") : "vazia"}</div>`;
+  if(!isNaN(v) && v!==0){
+    const cls = v<0 ? "add neg" : "add";
+    if(!hasCur){
+      html += `<div style="margin-top:6px">fica: =<span class="${cls}">${v}</span></div>`;
+    }else{
+      const addStr = v>=0 ? ("+"+v) : ("+("+v+")");
+      html += `<div style="margin-top:6px">fica: ${baseF}<span class="${cls}">${addStr}</span></div>`;
+    }
+  }
+  $("preview").innerHTML = html;
+}
+
+async function loadResumo(){
+  try{
+    const col = colLetter($("mes").value);
+    const r = await gfetch(cellRange(sheetName, `${col}11:${col}33`));
+    const vals = r.values || [];
+    const rec = vals[0]?.[0] ?? 0;     // linha 11
+    const des = vals[15]?.[0] ?? 0;    // linha 26
+    const sob = vals[22]?.[0] ?? 0;    // linha 33
+    $("resumoTitle").textContent = "Resumo · "+$("mes").value;
+    $("rRec").textContent = "R$ "+fmt(rec);
+    $("rDes").textContent = "R$ "+fmt(des);
+    $("rSob").textContent = "R$ "+fmt(sob);
+    $("rSob").className = "v "+(Number(sob)>=0?"pos":"neg");
+    $("resumoCard").classList.remove("hide");
+  }catch(e){ /* silencioso */ }
+}
+
+/* histórico opcional na folha "Lancamentos" (best effort) */
+async function appendLog(entry){
+  try{
+    const sheets = await gfetch(`/me/drive/items/${itemId}/workbook/worksheets`);
+    const exists = (sheets.value||[]).some(s=>s.name===CONFIG.logSheet);
+    if(!exists){
+      await gfetch(`/me/drive/items/${itemId}/workbook/worksheets/add`, {method:"POST", body:JSON.stringify({name:CONFIG.logSheet})});
+      await gfetch(cellRange(CONFIG.logSheet,"A1:F1"), {method:"PATCH", body:JSON.stringify({values:[["Data","Tipo","Categoria","Mês","Valor","Descrição"]]})});
+    }
+    const used = await gfetch(`/me/drive/items/${itemId}/workbook/worksheets('${enc(CONFIG.logSheet)}')/usedRange?$select=rowCount`);
+    const next = (used.rowCount||1)+1;
+    await gfetch(cellRange(CONFIG.logSheet,`A${next}:F${next}`), {method:"PATCH",
+      body:JSON.stringify({values:[[ new Date().toLocaleString("pt-BR"), entry.tipo, entry.categoria, entry.mes, entry.valor, entry.descricao||"" ]]})});
+  }catch(e){ console.warn("log falhou", e); }
+}
+
+async function addEntry(){
+  const v = parseValor($("valor").value);
+  if(isNaN(v) || v===0){ toast("Informe um valor válido.", true); return; }
+  const addr = targetAddr();
+  const btn = $("btnAdd"); btn.disabled=true; const old=btn.innerHTML; btn.innerHTML='<span class="spin"></span>Salvando…';
+  try{
+    const cur = await gfetch(cellRange(sheetName, addr));
+    let curF = cur.formulas?.[0]?.[0];
+    curF = (curF===""||curF==null)? "" : (""+curF);
+    const nf = buildFormula(curF, v);
+    await gfetch(cellRange(sheetName, addr), {method:"PATCH", body:JSON.stringify({formulas:[[nf]]})});
+    // confirma o novo valor
+    const after = await gfetch(cellRange(sheetName, addr));
+    const newVal = after.values?.[0]?.[0];
+    curFormulaCache = nf; curAddrCache = addr;
+
+    const cat = (tipo==="receita"?RECEITAS:DESPESAS).find(c=>c.row==$("categoria").value)?.label || "";
+    appendLog({tipo:tipo==="receita"?"Receita":"Despesa", categoria:cat, mes:$("mes").value, valor:v, descricao:$("descricao").value});
+
+    // histórico da sessão
+    const item = document.createElement("div");
+    item.className="item";
+    item.innerHTML = `<span><span class="tag ${tipo==="receita"?"r":"d"}">${tipo==="receita"?"Receita":"Despesa"}</span> ${cat} · ${$("mes").value} <span class="muted">(${addr})</span></span><span class="val">R$ ${fmt(v)}</span>`;
+    $("histList").prepend(item);
+    $("histCard").classList.remove("hide");
+
+    $("valor").value=""; $("descricao").value="";
+    refreshPreview(); loadResumo();
+    toast(`Adicionado em ${addr}. Total da célula: R$ ${fmt(newVal)}`);
+  }catch(e){
+    toast("Não deu pra salvar: "+e.message, true);
+  }finally{ btn.disabled=false; btn.innerHTML=old; }
+}
+
+/* ===================== arquivo / folhas ===================== */
+async function doSearch(){
+  const term = $("searchTerm").value.trim() || "Controle";
+  $("fileSelect").innerHTML = "<option>Buscando…</option>";
+  try{
+    const r = await gfetch(`/me/drive/root/search(q='${enc(term)}')?$select=id,name,parentReference&$top=25`);
+    searchResults = (r.value||[]).filter(f=>/\.xlsx?$/.test(f.name));
+    if(!searchResults.length){ $("fileSelect").innerHTML="<option value=''>Nenhuma planilha encontrada</option>"; return; }
+    $("fileSelect").innerHTML = searchResults.map((f,i)=>`<option value="${i}">${f.name}</option>`).join("");
+  }catch(e){ $("fileSelect").innerHTML="<option value=''>Erro na busca</option>"; toast(e.message,true); }
+}
+async function pickFile(){
+  const i = $("fileSelect").value;
+  if(i===""||searchResults[i]===undefined){ toast("Selecione uma planilha.",true); return; }
+  itemId = searchResults[i].id; itemName = searchResults[i].name;
+  localStorage.setItem("fin_item_id", itemId); localStorage.setItem("fin_item_name", itemName);
+  await chooseSheet(true);
+}
+async function chooseSheet(initial){
+  try{
+    const r = await gfetch(`/me/drive/items/${itemId}/workbook/worksheets?$select=name`);
+    const names = (r.value||[]).map(s=>s.name).filter(n=>n!==CONFIG.logSheet);
+    if(initial){
+      // prefere a folha do ano salva, senão a que casa com o ano atual, senão a primeira
+      const yr = ""+new Date().getFullYear();
+      if(!names.includes(sheetName)) sheetName = names.includes(yr)? yr : (names.includes(CONFIG.defaultSheet)?CONFIG.defaultSheet:names[0]);
+      localStorage.setItem("fin_sheet", sheetName);
+    }else{
+      const pick = prompt("Qual folha usar? Disponíveis:\n"+names.join(", "), sheetName);
+      if(pick && names.includes(pick)){ sheetName=pick; localStorage.setItem("fin_sheet",sheetName); }
+      else if(pick){ toast("Folha não encontrada.",true); }
+    }
+    enterMain();
+  }catch(e){ toast("Erro ao abrir a planilha: "+e.message, true); }
+}
+function enterMain(){
+  $("fileName").textContent = (itemName||"planilha") + " · " + sheetName;
+  show("mainCard","resumoCard","histCard");
+  fillCategorias(); fillMeses(); curFormulaCache=null; curAddrCache=null;
+  refreshPreview(); loadResumo();
+}
+
+/* ============================ eventos ============================ */
+function setTipo(t){
+  tipo=t;
+  $("tReceita").setAttribute("aria-pressed", t==="receita");
+  $("tDespesa").setAttribute("aria-pressed", t==="despesa");
+  fillCategorias(); curFormulaCache=null; refreshPreview();
+}
+function wire(){
+  $("btnLogin").onclick = ()=> msalInstance.loginRedirect({scopes:SCOPES});
+  $("btnLogout").onclick = ()=>{ localStorage.removeItem("fin_item_id");localStorage.removeItem("fin_item_name");localStorage.removeItem("fin_sheet"); if(account) msalInstance.logoutRedirect(); };
+  $("btnSearch").onclick = doSearch;
+  $("btnPickFile").onclick = pickFile;
+  $("btnChangeFile").onclick = ()=>{ show("fileCard"); doSearch(); };
+  $("btnSheet").onclick = ()=> chooseSheet(false);
+  $("btnRefresh").onclick = loadResumo;
+  $("tReceita").onclick = ()=>setTipo("receita");
+  $("tDespesa").onclick = ()=>setTipo("despesa");
+  $("categoria").onchange = ()=>{ curFormulaCache=null; refreshPreview(); };
+  $("mes").onchange = ()=>{ curFormulaCache=null; refreshPreview(); loadResumo(); };
+  let t; $("valor").oninput = ()=>{ clearTimeout(t); t=setTimeout(refreshPreview,150); };
+  $("btnAdd").onclick = addEntry;
+}
+
+(async function start(){
+  wire();
+  const ok = await initMsal();
+  if(!ok) return;                 // falta config
+  if(!account){ show("loginCard"); return; }
+  if(itemId){ chooseSheet(true); } else { show("fileCard"); doSearch(); }
+})();
+</script>
+</body>
+</html>
